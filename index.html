@@ -92,7 +92,7 @@ body{max-width:1000px}#list{grid-template-columns:repeat(auto-fill,minmax(150px,
 .dv canvas{width:100%;display:block;margin-bottom:8px}.dv iframe{width:100%;height:100%;border:0}.dv p{white-space:pre-wrap;overflow-wrap:anywhere}.dv table{border-collapse:collapse}.dv td{border:1px solid #ccc;padding:3px 6px;white-space:nowrap}
 .dv table{border-collapse:collapse}.dv td{border:1px solid #ccc;padding:3px 6px;white-space:nowrap}
 </style></head><body>
-<header><h1>Drive-Up <small style="font-size:11px;opacity:.5">v21</small></h1><button id="gear" hidden>Pengaturan</button><button id="out" hidden>Kunci</button></header>
+<header><h1>Drive-Up <small style="font-size:11px;opacity:.5">v22</small></h1><button id="gear" hidden>Pengaturan</button><button id="out" hidden>Kunci</button></header>
 <div id="log" role="status"></div>
 
 <div id="setup" hidden>
@@ -449,12 +449,54 @@ function clearStage(){
   if(m?.src)URL.revokeObjectURL(m.src);
   $('stage').textContent='';
 }
+// pemutaran video/audio besar per bagian lewat sw.js
+navigator.serviceWorker?.register('sw.js').catch(()=>{});
+const parts=new Map();
+function getPart(f,i){
+  const id=f.id+':'+i;
+  if(!parts.has(id)){
+    parts.set(id,fetchPart(f.parts[i].f).catch(e=>{parts.delete(id);throw e}));
+    if(parts.size>3)parts.delete(parts.keys().next().value);
+  }
+  return parts.get(id);
+}
+if(navigator.serviceWorker)navigator.serviceWorker.onmessage=async e=>{
+  const{stream,start,end}=e.data,port=e.ports[0];
+  try{
+    const f=pass&&db.files.find(x=>x.id===stream);
+    const i=Math.floor(start/CHUNK),data=await getPart(f,i),from=start-i*CHUNK;
+    const to=Math.min(data.length,from+2*1048576,end===null?Infinity:end-i*CHUNK+1);
+    const buf=data.slice(from,to).buffer;
+    port.postMessage({buf,start,size:f.size,type:f.type||(kind(f)==='audio'?'audio/mpeg':'video/mp4')},[buf]);
+  }catch(x){port.postMessage({})}
+};
+// ambil gambar kecil dari pemutar saat video sedang diputar
+function grab(v,f){
+  v.addEventListener('timeupdate',async function shot(){
+    if(f.th){v.removeEventListener('timeupdate',shot);return}
+    if(v.currentTime<.5||!v.videoWidth)return;
+    v.removeEventListener('timeupdate',shot);
+    const k=Math.min(1,200/Math.max(v.videoWidth,v.videoHeight)),c=document.createElement('canvas');
+    c.width=Math.max(1,v.videoWidth*k);c.height=Math.max(1,v.videoHeight*k);c.getContext('2d').drawImage(v,0,0,c.width,c.height);
+    const th=c.toDataURL('image/jpeg',.6);
+    try{await change(()=>{const x=db.files.find(y=>y.id===f.id);if(x)x.th=th},true);f.th=th;if(!busy)render()}catch(x){}
+  });
+}
 function preview(f){
   if(busy)return;
   sel={id:f.id,isDir:false};clearStage();$('vname').textContent=f.name;$('vinfo').textContent=`${size(f.size)} • ${shown.findIndex(x=>x.id===f.id)+1}/${shown.length}`;
   if(!$('view').open)$('view').showModal();
   savePos();
   const k=kind(f);
+  if((k==='video'||k==='audio')&&f.parts.length>1&&navigator.serviceWorker?.controller){
+    const m=document.createElement(k),info=$('vinfo').textContent;
+    m.controls=true;m.preload='metadata';m.playsInline=true;
+    m.onwaiting=m.onloadstart=()=>$('vinfo').textContent=info+' • memuat…';
+    m.onplaying=m.onloadeddata=()=>$('vinfo').textContent=info;
+    m.onerror=()=>$('stage').textContent='Tidak bisa diputar di browser ini atau jaringan terputus. Tekan Unduh.';
+    if(k==='video')grab(m,f);
+    m.src='stream?id='+encodeURIComponent(f.id);$('stage').append(m);return;
+  }
   if(k==='file'||f.size>60*1048576){$('stage').textContent=`Tidak ada pratinjau (${size(f.size)}). Tekan Unduh.`;return}
   job(async()=>{
     const blob=await getBlob(f);
@@ -465,6 +507,7 @@ function preview(f){
       return;
     }
     const e=document.createElement(k);
+    if(k==='video')grab(e,f);
     if(k==='pre')e.textContent=await blob.slice(0,100000).text();
     else{e.src=URL.createObjectURL(blob);e.controls=true;e.onerror=()=>$('stage').textContent='Format ini tidak bisa ditampilkan. Tekan Unduh.'}
     if(sel.id===f.id&&$('view').open)$('stage').replaceChildren(e);
