@@ -91,8 +91,16 @@ body{max-width:1000px}#list{grid-template-columns:repeat(auto-fill,minmax(150px,
 #view #stage .dv{align-self:stretch;width:100%;overflow:auto;background:#fff;color:#111;padding:8px;box-sizing:border-box;font-size:13px}
 .dv canvas{width:100%;display:block;margin-bottom:8px}.dv iframe{width:100%;height:100%;border:0}.dv p{white-space:pre-wrap;overflow-wrap:anywhere}.dv table{border-collapse:collapse}.dv td{border:1px solid #ccc;padding:3px 6px;white-space:nowrap}
 .dv table{border-collapse:collapse}.dv td{border:1px solid #ccc;padding:3px 6px;white-space:nowrap}
+/* layar masuk */
+body.locked{display:flex;flex-direction:column;justify-content:center;box-sizing:border-box;min-height:100dvh;padding:24px}
+body.locked header{display:none}body.locked #log{text-align:center}
+#lock{width:100%;max-width:320px;margin:0 auto;text-align:center}#lock img{border-radius:22px;box-shadow:0 8px 24px #2563eb40}
+#lock h2{margin:14px 0 2px;font-size:22px}#lock p{margin:0 0 22px;opacity:.6;font-size:13px}
+.pwbox{position:relative}#lock input{padding:13px 64px 13px 16px;border-radius:12px}.pwbox button{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:auto;margin:0;border:0;background:none;font-size:12px;color:var(--ac)}
+#lock #open{padding:13px;border-radius:12px;margin-top:8px}
+#lock .link{border:0;background:none;color:var(--ac);font-size:13px;padding:8px;margin-top:8px}#lock .dim{color:inherit;opacity:.45;font-size:12px;margin-top:20px}#lock small{display:block;opacity:.35;font-size:10px}
 </style></head><body>
-<header><h1>Drive-Up <small style="font-size:11px;opacity:.5">v22</small></h1><button id="gear" hidden>Pengaturan</button><button id="out" hidden>Kunci</button></header>
+<header><h1>Drive-Up <small style="font-size:11px;opacity:.5">v23</small></h1><button id="gear" hidden>Pengaturan</button><button id="out" hidden>Kunci</button></header>
 <div id="log" role="status"></div>
 
 <div id="setup" hidden>
@@ -105,11 +113,11 @@ body{max-width:1000px}#list{grid-template-columns:repeat(auto-fill,minmax(150px,
 <button id="save" class="p">Sambungkan</button>
 </div>
 
-<div id="lock" hidden>
-<input id="pw" type="password" placeholder="Kata sandi">
+<div id="lock" hidden><img src="icon-192.png" alt="" width="84" height="84"><h2>Drive-Up</h2><p>Masukkan kata sandi untuk membuka</p>
+<div class="pwbox"><input id="pw" type="password" placeholder="Kata sandi" autocomplete="current-password"><button id="eye" type="button">Lihat</button></div>
 <button id="open" class="p">Buka</button>
-<button id="reset">Hapus pengaturan di HP ini</button>
-</div>
+<button id="forgot" class="link">Lupa kata sandi?</button>
+<button id="reset" class="link dim">Hapus pengaturan di HP ini</button><small>v23</small></div>
 
 <div id="main" hidden>
 <div class="bar"><div id="stat" style="flex:1"></div></div>
@@ -141,7 +149,7 @@ body{max-width:1000px}#list{grid-template-columns:repeat(auto-fill,minmax(150px,
 <h3>Tampilan</h3><div class="grp"><label>Tema<select id="theme"><option value="">Ikuti HP</option><option value="light">Terang</option><option value="dark">Gelap</option></select></label>
 <label>Mode hemat (tanpa gambar kecil)<input id="lite" type="checkbox"></label></div><h3>Keamanan</h3><div class="grp"><label>Kunci otomatis<select id="lockmin"><option value="1">1 menit</option><option value="5">5 menit</option><option value="15">15 menit</option><option value="30">30 menit</option></select></label>
 <label>Hapus isi Sampah otomatis<select id="days"><option value="0">Tidak pernah</option><option value="7">Setelah 7 hari</option><option value="30">Setelah 30 hari</option></select></label></div><h3>Penyimpanan</h3><div class="grp"><div id="usage"></div></div><h3>Bot dan channel</h3><div class="grp"><button id="test">Tes koneksi</button><button id="sync">Muat ulang daftar file</button>
-<button id="restore">Pulihkan cadangan daftar file</button><button id="help">Bantuan</button><button id="cut">Putuskan bot dari HP ini</button></div></dialog>
+<button id="restore">Pulihkan cadangan daftar file</button><button id="mkrec">Buat kunci pemulihan</button><button id="help">Bantuan</button><button id="cut">Putuskan bot dari HP ini</button></div></dialog>
 <dialog id="ask"><p id="atext"></p><input id="ainput" autocomplete="off"><div class="bar"><button id="ano">Batal</button><button id="ayes" class="p">OK</button></div></dialog>
 <div id="xfer" hidden><div><span id="xtext"></span><progress id="xbar"></progress></div><button id="xstop">Batal</button></div>
 <dialog id="wait"><p id="wtext"></p><progress id="bar"></progress></dialog>
@@ -151,7 +159,8 @@ const $=id=>document.getElementById(id), enc=new TextEncoder(), dec=new TextDeco
 const salt=crypto.getRandomValues(new Uint8Array(16)), keys=new Map();
 let cfg,pass,db,indexId=0,indexFile='',cur='',cache={},sel,busy=false,idle=Date.now();
 const say=t=>$('log').textContent=t;
-const show=id=>{['setup','lock','main'].forEach(s=>$(s).hidden=s!==id);$('out').hidden=$('gear').hidden=id!=='main'};
+const show=id=>{['setup','lock','main'].forEach(s=>$(s).hidden=s!==id);$('out').hidden=$('gear').hidden=id!=='main';
+  document.body.classList.toggle('locked',id==='lock')};
 const b64=u=>btoa(String.fromCharCode(...u)), unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const uid=()=>b64(crypto.getRandomValues(new Uint8Array(9)));
 const form=o=>{const f=new FormData();for(const k in o)f.append(k,o[k]);return f};
@@ -685,6 +694,7 @@ $('save').onclick=()=>job(async()=>{
   if(!c.token||!c.chat)throw Error('Isi token dan ID channel.');
   if(pw.length<10||pw!==$('pw2').value)throw Error('Sandi minimal 10 karakter dan harus sama.');
   say('Menyambungkan...');cfg=c;pass=pw;await load();
+  localStorage.removeItem(KEY+'-rec');
   localStorage.setItem(KEY,b64(await seal(enc.encode(JSON.stringify(c)),pw)));
   ['token','pw1','pw2'].forEach(i=>$(i).value='');show('main');say('');
 });
@@ -745,13 +755,32 @@ $('restore').onclick=()=>job(async()=>{
 });
 // segarkan daftar saat kembali dibuka (dipakai di beberapa perangkat)
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&pass&&db&&!busy&&!refreshing)refreshing=load().then(render).catch(()=>{}).finally(()=>refreshing=null)});
+// kunci pemulihan: menyimpan sandi terenkripsi di perangkat ini
+$('eye').onclick=()=>{const hide=$('pw').type==='text';$('pw').type=hide?'password':'text';$('eye').textContent=hide?'Lihat':'Tutup'};
+const clean=c=>c.toUpperCase().replace(/[^A-Z0-9]/g,'');
+$('mkrec').onclick=()=>job(async()=>{
+  $('prefs').close();
+  const abc='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const code=[...crypto.getRandomValues(new Uint8Array(20))].map((n,i)=>(i&&i%4===0?'-':'')+abc[n%32]).join('');
+  localStorage.setItem(KEY+'-rec',b64(await seal(enc.encode(JSON.stringify({p:pass})),clean(code))));
+  await ask('Catat kunci ini di kertas atau tempat aman. Hanya ditampilkan sekali, dan kunci lama tidak berlaku lagi.',{value:code,info:true,ok:'Sudah dicatat'});
+});
+$('forgot').onclick=()=>job(async()=>{
+  const rec=localStorage.getItem(KEY+'-rec');
+  if(!rec)return note('Belum ada kunci pemulihan di HP ini.\nCoba cek sandi tersimpan di Chrome, atau perangkat lain yang masih terbuka. Tanpa sandi, file lama tidak bisa dibuka.');
+  const code=await ask('Masukkan kunci pemulihan',{value:'',ok:'Pulihkan'});
+  if(!code)return;
+  let o;try{o=JSON.parse(dec.decode(await unseal(unb64(rec),clean(code))))}catch(e){throw Error('Kunci pemulihan salah.')}
+  $('pw').value=o.p;$('pw').type='text';$('eye').textContent='Tutup';
+  await note('Kata sandi Anda sudah diisi di kolom. Catat, lalu tekan Buka.');
+});
 $('help').onclick=()=>note('Tekan lama file untuk memilih banyak.\nGeser di pratinjau untuk pindah file.\nPasang ikon: menu Chrome ⋮ lalu Tambahkan ke layar utama.\nJangan hapus atau lepas sematan driveup-index.enc di channel.\nKata sandi yang lupa tidak bisa dipulihkan.');
-$('cut').onclick=async()=>{if(await ask('Putuskan bot dari HP ini? File di channel tidak terhapus.')){localStorage.removeItem(KEY);localStorage.removeItem(KEY+'-ada');lockNow()}};
+$('cut').onclick=async()=>{if(await ask('Putuskan bot dari HP ini? File di channel tidak terhapus.')){localStorage.removeItem(KEY);localStorage.removeItem(KEY+'-ada');localStorage.removeItem(KEY+'-rec');lockNow()}};
 const keep=()=>{if(pass)sessionStorage.setItem(SES,JSON.stringify({c:cfg,p:pass,t:idle,d:cur}))};
 const lockNow=()=>{pass=null;sessionStorage.removeItem(SES);location.reload()};
 addEventListener('pagehide',keep);
 document.addEventListener('visibilitychange',keep);
-$('reset').onclick=async()=>{if(await ask('Hapus pengaturan di HP ini? File di channel tidak terhapus.')){localStorage.removeItem(KEY);localStorage.removeItem(KEY+'-ada');show('setup')}};
+$('reset').onclick=async()=>{if(await ask('Hapus pengaturan di HP ini? File di channel tidak terhapus.')){localStorage.removeItem(KEY);localStorage.removeItem(KEY+'-ada');localStorage.removeItem(KEY+'-rec');show('setup')}};
 $('out').onclick=async()=>{if(!now||await ask('Proses masih berjalan. Kunci dan hentikan?'))lockNow()};
 $('xstop').onclick=()=>{queue.length=0;now?.ac.abort()};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&now)awake()});
